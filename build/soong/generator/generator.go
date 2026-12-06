@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/google/blueprint"
+	"github.com/google/blueprint/pathtools"
 	"github.com/google/blueprint/proptools"
 
 	"android/soong/android"
@@ -117,6 +118,7 @@ func (g *Module) GeneratedDeps() android.Paths {
 func (g *Module) DepsMutator(ctx android.BottomUpMutatorContext) {
 	android.ExtractSourcesDeps(ctx, g.properties.Dep_files)
 	android.ExtractSourcesDeps(ctx, g.properties.Tool_files)
+	ctx.AddHostToolDependencies("sbox")
 	if g, ok := ctx.Module().(*Module); ok {
 		if len(g.properties.Tools) > 0 {
 			ctx.AddFarVariationDependencies(ctx.Config().BuildOSTarget.Variations(),
@@ -174,6 +176,7 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 						break
 					}
 				}
+			case android.HostToolDepTag:
 			default:
 				ctx.ModuleErrorf("unknown dependency on %q", ctx.OtherModuleName(module))
 			}
@@ -206,7 +209,7 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	for _, dep_file := range g.properties.Dep_files {
 		dep_file = voltageExpandVariables(ctx, dep_file)
 		globPath := filepath.Join(depRoot, dep_file)
-		paths, err := ctx.GlobWithDeps(globPath, nil)
+		paths, err := ctx.Glob(pathtools.GlobArgs{Pattern: globPath})
 		if err != nil {
 			ctx.ModuleErrorf("unable to glob %s: %s", globPath, err.Error())
 			return
@@ -237,7 +240,7 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	// Use a RuleBuilder to create a rule that runs the command inside an sbox sandbox.
 	rule := android.NewRuleBuilder(pctx, ctx).Sbox(genDir, manifestPath)
 	rule.Command().Text("touch").Output(dummyDep)
-        cmd := rule.Command()
+	cmd := rule.Command()
 
 	rawCommand, err := android.Expand(exCmd, func(name string) (string, error) {
 		switch name {
