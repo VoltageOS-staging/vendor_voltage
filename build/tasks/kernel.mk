@@ -798,7 +798,11 @@ $(TARGET_PREBUILT_INT_KERNEL): $(DEPMOD) $(KERNEL_MODULES_PARTITION_FILE_LIST) $
 ifeq ($(BOARD_INCLUDE_DTB_IN_BOOTIMG),true)
 $(INSTALLED_DTBIMAGE_TARGET): $(TARGET_PREBUILT_INT_KERNEL)
 	@rm -f $@
-	$(hide) if [ -f $(KERNEL_OUT)/dtb.img ]; then \
+	$(hide) if [ -n "$(TARGET_DTB_LIST)" ]; then \
+		for d in $(TARGET_DTB_LIST); do \
+			cat $(abspath $(KERNEL_OUT))/$$d >> $@ || exit 1; \
+		done; \
+	elif [ -f $(KERNEL_OUT)/dtb.img ]; then \
 		cp $(KERNEL_OUT)/dtb.img $@; \
 	else \
 		$(foreach dtb,$(TARGET_DTB_LIST_WILDCARD),\
@@ -809,7 +813,9 @@ endif
 ifeq ($(BOARD_KERNEL_SEPARATED_DTBO),true)
 MKDTBOIMG := $(HOST_OUT_EXECUTABLES)/mkdtboimg$(HOST_EXECUTABLE_SUFFIX)
 $(BOARD_PREBUILT_DTBOIMAGE): $(TARGET_PREBUILT_INT_KERNEL) $(MKDTBOIMG)
-	$(hide) if [ -f $(KERNEL_OUT)/dtbo.img ]; then \
+	$(hide) if [ -n "$(TARGET_DTBO_LIST)" ]; then \
+		$(MKDTBOIMG) create $@ --page_size=$(BOARD_KERNEL_PAGESIZE) $(addprefix $(abspath $(KERNEL_OUT))/,$(TARGET_DTBO_LIST)); \
+	elif [ -f $(KERNEL_OUT)/dtbo.img ]; then \
 		cp $(KERNEL_OUT)/dtbo.img $@; \
 	else \
 		$(MKDTBOIMG) create $@ --page_size=$(BOARD_KERNEL_PAGESIZE) $(shell find $(abspath $(KERNEL_OUT))/$(dir $(TARGET_DTBO_LIST_WILDCARD)) -maxdepth 1 -type f -name "$(notdir $(TARGET_DTBO_LIST_WILDCARD)).dtbo" | sort); \
